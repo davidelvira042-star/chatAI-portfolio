@@ -17,41 +17,23 @@ The architecture was designed with separation of concerns between language under
 ## System Architecture
 
 ### Dual NLU / NLG Pipeline
-User Message
-│
-▼
-┌─────────────────────────────┐
-│  NLU Layer (GPT-4.1, T=0.0) │  ← Deterministic extraction
-│  Extracts structured fields  │
-│  via constrained prompting   │
-└─────────────┬───────────────┘
-│
-▼
-┌─────────────────────────────┐
-│  Pydantic Schema Validation  │  ← Type checking + business rules
-│  date, time, service,        │
-│  contact info, language      │
-└─────────────┬───────────────┘
-│
-▼
-┌─────────────────────────────┐
-│  FSM Conversation Controller │  ← State machine manages
-│  Tracks dialogue state       │    multi-turn dialogue
-│  across conversation turns   │
-└─────────────┬───────────────┘
-│
-▼
-┌─────────────────────────────┐
-│  NLG Layer (GPT-4.1, T=0.7) │  ← Natural response generation
-│  Generates contextual reply  │    based on extracted state
-└─────────────┬───────────────┘
-│
-▼
-┌─────────────────────────────┐
-│  PostgreSQL via SQLAlchemy   │  ← Validated write to DB
-│  UUID v4 primary keys        │
-│  psycopg2 driver             │
-└─────────────────────────────┘
+
+**Stage 1 — NLU (GPT-4.1, T=0.0)**
+User sends free-form message → GPT-4.1 extracts structured fields (date, time, service, contact, language) via constrained prompting → output is deterministic and repeatable
+
+**Stage 2 — Pydantic Validation**
+Extracted fields are validated against a strict schema → type checking + business rules enforcement → validation failure triggers a targeted correction prompt, not a conversation restart
+
+**Stage 3 — FSM Conversation Controller**
+Deterministic state machine tracks which fields are collected and which are missing → decides next dialogue action → LLM handles language, FSM handles logic
+
+**Stage 4 — NLG (GPT-4.1, T=0.7)**
+FSM state passed to NLG layer → generates natural, contextual response in the user's detected language
+
+**Stage 5 — PostgreSQL Write**
+Only fully validated appointment data is written → SQLAlchemy ORM → UUID v4 primary keys → psycopg2 driver
+
+> **Why two separate AI calls?** The NLU call runs at T=0.0 for deterministic extraction. The NLG call runs at T=0.7 for natural responses. A single call would force a temperature compromise that degrades both tasks.
 
 **Why two separate AI calls instead of one?**
 The NLU call runs at temperature 0.0 for deterministic, repeatable extraction. The NLG call runs at temperature 0.7 for natural, varied responses. Merging them into one call would force a temperature compromise that degrades both tasks.
