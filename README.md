@@ -33,7 +33,6 @@ FSM state passed to NLG layer → generates natural, contextual response in the 
 **Stage 5 — PostgreSQL Write**
 Only fully validated appointment data is written → SQLAlchemy ORM → UUID v4 primary keys → psycopg2 driver
 
-> **Why two separate AI calls?** The NLU call runs at T=0.0 for deterministic extraction. The NLG call runs at T=0.7 for natural responses. A single call would force a temperature compromise that degrades both tasks.
 
 **Why two separate AI calls instead of one?**
 The NLU call runs at temperature 0.0 for deterministic, repeatable extraction. The NLG call runs at temperature 0.7 for natural, varied responses. Merging them into one call would force a temperature compromise that degrades both tasks.
